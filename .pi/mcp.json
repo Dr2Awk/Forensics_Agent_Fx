@@ -82,7 +82,7 @@
     },
     "ida-assist": {
       "type": "stdio",
-      "command": "C:/Users/dell/AppData/Roaming/Hex-Rays/IDA Pro/plugins/assist/bin/assist.exe",
+      "command": "~/AppData/Roaming/Hex-Rays/IDA Pro/plugins/assist/bin/assist.exe",
       "args": ["--mcp"],
       "timeout": 600,
       "description": "IDA Assist 的 MCP 桥（读你已经在 IDA 图形界面里打开的数据库）。默认关：要用时先把 enabled 改成 true，再手动开 IDA、载入样本、Edit→Plugins→Assist，在 Settings 里把要自动化的能力设成 On（Ask/Off 对外部 MCP 客户端等于不可用），然后 pi 里 /mcp 重连。本机 idapro.hexlic 没有 ASSIST 授权码，Assist 本体能否起来未验证；桥本身用 assist.exe --diagnose 检查。",
