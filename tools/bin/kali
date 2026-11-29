@@ -1,0 +1,132 @@
+#!/bin/bash
+# kali <命令> [参数…]：在 WSL 的 Kali（kali-linux 发行版）里跑一个命令行工具。
+# - 参数里的 Windows 路径（D:/x、D:\x、/d/x，含 --opt=D:/x、-oD:/x 写法）自动换成 /mnt/d/x；
+#   相对路径照常用（Kali 的当前目录就是这里，也就是 /mnt/d/Forensics）。
+# - 北京时间：和 tools/bin/wsl 一样把 TZ=CST-8 传进去。
+# - binwalk 解包（-e/-M/--dd）自动补 --run-as=root（Kali 默认用户是 root，binwalk 2.x 不加会拒绝）。
+# - 管道、重定向写在外面：kali binwalk x.bin | head -50
+# - /usr/sbin 里的程序（losetup、debugfs）也能直接 kali losetup …（wsl -e 本身不搜 sbin，最后经 bash 转一手）。
+# - kali --ewf x.E01：在 Kali 里用 ewfmount 只读挂成 raw（/mnt/ewf/<名>/ewf1），给不认 E01 的 foremost、photorec、
+#   scalpel、binwalk 用；kali --ewf-off 卸载。bulk_extractor、TSK（mmls/fls）直接读 E01，不用挂。
+# 本地补丁（2026-11-20），不在队友包里；重新部署后要放回来。
+export MSYS_NO_PATHCONV=1
+: "${TZ:=CST-8}"
+export TZ
+case ":${WSLENV:-}:" in
+  *:TZ:*) ;;
+  *) export WSLENV="TZ${WSLENV:+:$WSLENV}" ;;
+esac
+WSL=/c/Windows/System32/wsl.exe
+DISTRO=kali-linux
+
+# 能用的工具（kali --check 逐个查）
+TOOLS="binwalk foremost scalpel bulk_extractor photorec steghide zsteg exiftool \
+regripper esedbexport esedbinfo vshadowinfo extundelete debugfs fls icat mmls \
+olevba oleid rtfobj msodde pdfid pdf-parser upx radare2 yara strings file \
+pypykatz tcpflow sqlcipher sqlite3 7z jq jadx"
+
+usage() {
+  cat <<'EOF'
+用法：kali <命令> [参数…]      在 WSL 的 Kali 里跑取证命令行工具（kali --check 看都在不在）
+  参数里的 Windows 路径（D:/x、D:\x、/d/x）自动换成 /mnt/d/x；相对路径照常。时间是北京时间。
+  输出写到 tmp/ 下；解包、雕刻会生成大量文件，先想好输出目录。管道写在外面：kali binwalk x | head
+
+  E01        foremost/photorec/scalpel/binwalk 不认 E01：kali --ewf x.E01 → 只读挂成 /mnt/ewf/<名>/ewf1（打印分区表），
+             再 kali foremost -i /mnt/ewf/<名>/ewf1 -o tmp/fm；用完 kali --ewf-off。bulk_extractor、mmls/fls 直接读 E01
+  文件雕刻   kali binwalk x.bin（只看签名）；kali binwalk -e -C tmp/bw x.bin（解出内嵌文件）
+             kali foremost -i x.dd -o tmp/fm（-o 目录必须不存在或为空）；scalpel 同理
+             kali bulk_extractor -o tmp/be x.raw（邮箱、网址、手机号、卡号、EXIF 特征直方图）
+  隐写       kali steghide info x.jpg；kali steghide extract -sf x.jpg -p "<口令>" -xf tmp/out.bin
+             kali zsteg x.png（PNG/BMP 的 LSB）；kali zsteg -a x.png | head -40（全通道）
+             kali exiftool -a -G1 -s x.jpg（元数据）；图片尾巴上追加的文件看 kali binwalk x.png
+  Windows    kali regripper -r tmp/NTUSER.DAT -p userassist（-l 列插件；-a 全跑，输出很长）
+             kali esedbexport -t tmp/srum tmp/SRUDB.dat（SRUM、WebCacheV01.dat、Windows.edb 导出成表）
+             kali vshadowinfo x.raw（卷影副本；只认 raw，E01 先用 ewfmount）
+  Linux      kali extundelete <分区> --restore-all -o tmp/eu（ext3/4 已删除文件；-o 写相对路径，绝对路径的新目录它建不了）
+             只认单个分区：整盘先 kali losetup -r -f --show -o $((起始扇区*512)) <x.dd 或 /mnt/ewf/<名>/ewf1>，
+             把打印的 /dev/loopN 交给它，用完 kali losetup -d /dev/loopN（再 --ewf-off）。实测 ext3 能恢复，
+             名字对不上的存成 file.<inode号>；新版 ext4（features 带 64bit、metadata_csum）恢复不出来
+  文档样本   kali olevba x.docm；kali oleid x.doc；kali rtfobj x.rtf；kali msodde x.docx
+             kali pdfid x.pdf；kali pdf-parser -a x.pdf；kali upx -d -o tmp/x_unp.exe tmp/x.exe（只脱拷贝）
+  内存       kali pypykatz lsa minidump tmp/lsass.dmp（lsass 转储里的账号、NT 哈希、明文）
+  流量       kali tcpflow -r x.pcap -o tmp/flows（每条 TCP 流还原成文件）
+  加密库     kali sqlcipher tmp/x.db "PRAGMA key='<材料里的密钥>'; SELECT name FROM sqlite_master;"（一行写完，没有交互输入）
+             SQLCipher 3 的库（微信等）在 key 后面加 PRAGMA cipher_compatibility=3;  导出明文副本：
+             ... "PRAGMA key='…'; ATTACH DATABASE 'tmp/x_plain.db' AS p KEY ''; SELECT sqlcipher_export('p'); DETACH DATABASE p;"
+  逆向       kali strings -n 8 x.bin | grep -i http；kali radare2 -q -c 'iI;iz' x.elf；kali file x
+             kali jadx -d tmp/jx x.apk（APK 反编译成 Java；jadx MCP、雷电用不了时）
+EOF
+}
+
+conv() {  # 把一个参数里的 Windows 路径换成 WSL 路径
+  local a="$1" pre=""
+  if [[ "$a" =~ ^(--?[A-Za-z0-9][^=]*=)(.+)$ ]]; then
+    pre="${BASH_REMATCH[1]}"; a="${BASH_REMATCH[2]}"
+  elif [[ "$a" =~ ^(-[A-Za-z])([A-Za-z]:[\\/].*)$ ]]; then
+    pre="${BASH_REMATCH[1]}"; a="${BASH_REMATCH[2]}"
+  fi
+  if [[ "$a" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then
+    local d="${BASH_REMATCH[1],,}" r="${BASH_REMATCH[2]}"
+    a="/mnt/$d/${r//\\//}"
+  elif [[ "$a" =~ ^/([A-Za-z])(/.*)?$ ]]; then
+    a="/mnt/${BASH_REMATCH[1],,}${BASH_REMATCH[2]}"
+  fi
+  printf '%s' "$pre$a"
+}
+
+case "${1:-}" in
+  ""|-h|--help) usage; exit 0 ;;
+  --check)
+    exec "$WSL" -d "$DISTRO" -e bash -c '
+      for t in '"$TOOLS"'; do
+        p=$(command -v "$t" 2>/dev/null)
+        case "$p" in /mnt/*) p="" ;; esac   # 不算 Windows PATH 里的同名程序
+        printf "%-15s %s\n" "$t" "${p:-（没有）}"
+      done'
+    ;;
+  --ewf)  # E01 只读挂成 raw：/mnt/ewf/<镜像名>/ewf1（ewfmount 是 FUSE，只读；Kali 有 systemd，挂载在命令之间保留）
+    [ -n "${2:-}" ] || { echo "用法：kali --ewf <x.E01>   （卸载：kali --ewf-off）" >&2; exit 2; }
+    img=$(conv "$2"); name=$(basename -- "$img"); name=${name%.*}
+    exec "$WSL" -d "$DISTRO" -e bash -c '
+      mp="/mnt/ewf/$1"; img=$(realpath -m -- "$2")
+      if [ -e "$mp/ewf1" ] && ! ps -eo args= | grep -Fqx "ewfmount $img $mp"; then
+        echo "[kali --ewf] $mp 已经挂着另一个同名镜像：$(ps -eo args= | grep -F " $mp" | grep ^ewfmount | head -1)" >&2
+        echo "  先 kali --ewf-off $1 再挂，或者把这个镜像换个名字的副本" >&2
+        exit 2
+      fi
+      if [ ! -e "$mp/ewf1" ]; then
+        [ -f "$img" ] || { echo "[kali --ewf] 找不到 $img" >&2; exit 2; }
+        mkdir -p "$mp" && ewfmount "$img" "$mp" >/dev/null || { echo "[kali --ewf] ewfmount 失败（不是 E01？dd/raw 不用挂，直接用）" >&2; exit 1; }
+      fi
+      echo "已只读挂载：$mp/ewf1（$(stat -c %s "$mp/ewf1") 字节）"
+      echo "用法：kali foremost -i $mp/ewf1 -o tmp/fm；只雕一个分区先看下面的起始扇区；用完 kali --ewf-off"
+      mmls "$mp/ewf1" 2>/dev/null | sed -n "1,20p"' _ "$name" "$img" ;;
+  --ewf-off)  # 卸载 kali --ewf 挂的（不带参数 = 全部）
+    name=""; [ -n "${2:-}" ] && { name=$(basename -- "$(conv "$2")"); name=${name%.*}; }
+    exec "$WSL" -d "$DISTRO" -e bash -c '
+      n=0
+      for m in /mnt/ewf/*/; do
+        m=${m%/}; [ -n "$1" ] && [ "$m" != "/mnt/ewf/$1" ] && continue
+        if [ -e "$m/ewf1" ]; then fusermount -u "$m" 2>/dev/null || umount "$m"; fi
+        rmdir "$m" 2>/dev/null && { echo "已卸载 $m"; n=$((n+1)); }
+      done
+      [ $n = 0 ] && echo "没有挂着的"; true' _ "$name" ;;
+  --conv) shift; for x in "$@"; do conv "$x"; echo; done; exit 0 ;;  # 调试：只打印换算结果
+esac
+
+args=()
+for x in "$@"; do args+=("$(conv "$x")"); done
+if [ "${args[0]}" = binwalk ]; then
+  extract=0; runas=0
+  for x in "${args[@]:1}"; do
+    case "$x" in
+      -e|--extract|-M|--matryoshka|--dd|--dd=*) extract=1 ;;
+      --run-as|--run-as=*) runas=1 ;;
+      -[A-Za-z]*) [[ "$x" != --* && "$x" =~ [eM] ]] && extract=1 ;;
+    esac
+  done
+  [ $extract = 1 ] && [ $runas = 0 ] && args=(binwalk --run-as=root "${args[@]:1}")
+fi
+# 经 bash 再 exec：wsl -e 自己找程序时不搜 /usr/sbin（losetup、debugfs 会报 execvpe failed），bash 的 PATH 里有。
+# 参数用 "$@" 原样传，不会被再拆一次。
+exec "$WSL" -d "$DISTRO" -e bash -c 'exec "$@"' kali "${args[@]}"

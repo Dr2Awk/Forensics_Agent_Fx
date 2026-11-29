@@ -1,0 +1,17 @@
+{
+  "defaultTools": ["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"],
+  "defaultThinkingLevel": "medium",
+  "shellPath": "D:\\Forensics\\tools\\PortableGit\\bin\\bash.exe",
+  "shellCommandPrefix": "export PATH=\"/d/Forensics/tools/bin:/d/Forensics/tools:/d/Forensics/tools/tshark:/d/Forensics/tools/exiftool:/d/Forensics/tools/aleapp:/d/Forensics/tools/ileapp:/c/ProgramData/miniconda3:/c/ProgramData/miniconda3/Library/bin:/d/Forensics/tools/dissect-env/Scripts:/d/GoldenEyesV4/skills/ges-case-analysis/bin:/d/Honglian/APPAnalysis/skills/bin:/d/APPAnalysis/skills/bin:$PATH\" PYTHONUTF8=1 PYTHONIOENCODING=utf-8 LANG=zh_CN.UTF-8 TZ=CST-8 WSLENV=TZ",
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 51072,
+    "keepRecentTokens": 10000
+  },
+  "skills": [
+    "D:/GoldenEyesV4/skills",
+    "D:/BootMagixV4/skills",
+    "D:/Honglian/APPAnalysis/skills",
+    "D:/APPAnalysis/skills"
+  ]
+}

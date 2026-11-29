@@ -1,0 +1,7 @@
+#!/bin/sh
+# mvt-android（Mobile Verification Toolkit 2026.11.2）：主要用来看安卓 adb 备份（.ab，可带口令）和 bugreport。
+#   mvt-android check-backup -o tmp/mvt_ab <x.ab>           .ab 有口令时会提示输入：口令只用材料里现成的
+#   mvt-android check-bugreport -o tmp/mvt_br <bugreport.zip>
+# 已关掉联网（检查更新、下载 IOC）。本地补丁（2026-11-20），不在队友包里。
+export MVT_NETWORK_ACCESS_ALLOWED=false MVT_CONFIG_FOLDER=D:/Forensics/tools/mvt-env/mvt-config PYTHONUTF8=1
+exec /d/Forensics/tools/mvt-env/Scripts/mvt-android.exe "$@"

@@ -1,0 +1,60 @@
+#!/bin/bash
+# mp3stego：MP3Stego 1.1.19（MP3 隐写；藏的内容用口令加密）。口令只用材料里现成的或用户给的，不猜不试。
+#   mp3stego decode -P "<口令>" x.mp3 [-o 目录]   取出藏的内容 → tmp/mp3stego/x.mp3.txt（打印前 40 行），原文件不动
+#   mp3stego encode -E 要藏的.txt -P 口令 x.wav out.mp3       （自测、出题用）
+# 包装做的事：Decode.exe 只在“当前目录”下找 tables/，文件名超过 80 字节会溢出，中文路径也认不了；所以把 mp3 拷进
+# tmp/mp3stego/.run/（带 tables）用短文件名解，结果搬到 -o 目录（默认 tmp/mp3stego/），解出的 .pcm 音频删掉。
+# 没写 -X 自动补；没写 -P 直接拒绝（原程序会停在“Enter a passphrase”等键盘输入）。
+# 本地补丁（2026-11-20），不在队友包里。
+D=/d/Forensics/tools/mp3stego
+OUT=/d/Forensics/tmp/mp3stego
+usage() { sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+sub="${1:-}"
+[ $# -gt 0 ] && shift
+pw=0; opts=(); files=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -P) [ $# -ge 2 ] || { echo "[mp3stego] -P 后面要跟口令" >&2; exit 2; }; opts+=(-P "$2"); pw=1; shift 2 ;;
+    -E) [ $# -ge 2 ] || usage; opts+=(-E "$2"); shift 2 ;;
+    -o) [ "$sub" = decode ] && [ $# -ge 2 ] || usage; OUT="$2"; shift 2 ;;
+    -*) opts+=("$1"); shift ;;
+    *) files+=("$1"); shift ;;
+  esac
+done
+case "$sub" in
+  decode|encode) ;;
+  *) usage ;;
+esac
+if [ $pw = 0 ]; then
+  echo "[mp3stego] 要写 -P \"<口令>\"：口令只用材料里现成的或用户给的；没有口令就登记等人工（python tools/wp.py hold …），不猜不试。" >&2
+  exit 2
+fi
+[ ${#files[@]} -ge 1 ] || usage
+if [ "$sub" = encode ]; then
+  exec "$D/Encode.exe" "${opts[@]}" "${files[@]}"
+fi
+in="${files[0]}"
+[ -f "$in" ] || { echo "[mp3stego] 找不到 $in" >&2; exit 2; }
+[ ${#files[@]} -gt 1 ] && echo "[mp3stego] 只解第一个文件 $in；结果统一放 $OUT/" >&2
+have_x=0; for o in "${opts[@]}"; do [ "$o" = -X ] && have_x=1; done
+[ $have_x = 1 ] || opts=(-X "${opts[@]}")
+base=$(basename -- "$in")
+run=/d/Forensics/tmp/mp3stego/.run
+mkdir -p "$run" "$OUT" || exit 2
+[ -f "$run/tables/huffdec" ] || cp -r "$D/MP3Stego/tables" "$run/" || exit 2
+rm -f "$run"/in.mp3*
+cp -- "$in" "$run/in.mp3" || exit 2
+(cd "$run" && "$D/Decode.exe" "${opts[@]}" in.mp3 </dev/null)
+rc=$?
+rm -f "$run/in.mp3" "$run/in.mp3.pcm"
+if [ -s "$run/in.mp3.txt" ]; then
+  mv -f "$run/in.mp3.txt" "$OUT/$base.txt"
+  echo
+  echo "== 藏的内容：$OUT/$base.txt（$(wc -c <"$OUT/$base.txt") 字节；口令不对时是乱码）"
+  head -40 "$OUT/$base.txt"
+else
+  rm -f "$run/in.mp3.txt"
+  echo "== 没取出内容（没藏东西、口令不对，或不是 MP3Stego 藏的）" >&2
+  [ $rc = 0 ] && rc=1
+fi
+exit $rc

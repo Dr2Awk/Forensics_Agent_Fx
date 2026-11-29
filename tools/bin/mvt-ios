@@ -1,0 +1,9 @@
+#!/bin/sh
+# mvt-ios（Mobile Verification Toolkit 2026.11.2）：主要用 decrypt-backup——拿材料里找到的口令解密 iTunes 加密备份，
+# 解密出的目录再交给 python tools/leapp.py <目录> --name <编号>。
+#   mvt-ios decrypt-backup -p "<口令>" -d tmp/ios_dec <备份目录（有 Manifest.plist 的那层）>
+#   mvt-ios check-backup -o tmp/mvt_ios <已解密的备份目录>      IOC/可疑痕迹检查，比赛少用
+# 口令只用材料里现成的或用户给的，不猜不试（AGENTS.md 第四节）。已关掉联网（检查更新、下载 IOC）。
+# 本地补丁（2026-11-20），不在队友包里。
+export MVT_NETWORK_ACCESS_ALLOWED=false MVT_CONFIG_FOLDER=D:/Forensics/tools/mvt-env/mvt-config PYTHONUTF8=1
+exec /d/Forensics/tools/mvt-env/Scripts/mvt-ios.exe "$@"

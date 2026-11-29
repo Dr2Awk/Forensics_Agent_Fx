@@ -1,0 +1,16 @@
+本技能改编自 QikoAgent 用户技能 "cracking-password-protected-documents"。
+
+原始技能元数据：
+  author:  honglian
+  license: Apache-2.0
+  domain:  cybersecurity / digital-forensics
+
+改编说明（移植到 pi / 离线取证环境）：
+  - 原技能依赖 John the Ripper / hashcat / office2john / perl 等引擎，本机离线环境均不可用；
+    移植时新增了纯标准库的 ZIP 处理脚本（加密类型识别、伪加密修复、已知口令核对与解压）。
+  - 2026-11-13 按本工作区规则（只用材料里找到的或用户给的口令，不猜、不爆破，找不到口令交人处理）
+    删去口令恢复部分：原 references/crack-strategy.md 和 zip_tool.py 的 brute 移到
+    D:\LocalLLM\归档\skills-口令爆破部分-20261113\。
+
+Apache License 2.0 要点（原始许可）：允许使用、复制、修改、分发，须保留版权与许可声明、
+标注修改。完整条款见 https://www.apache.org/licenses/LICENSE-2.0 （考场离线，此处仅作声明）。

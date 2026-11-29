@@ -1,0 +1,60 @@
+# fx 的比赛配置。换比赛、换模型只改这个文件；也可以复制一份改名，用 fx run --profile 名字。
+
+[run]
+solver = "cloud"        # 2026-11-27 切回 DeepSeek（cloud）；11-21 比赛时用的是 "glm"。默认用哪个后端解题：下面 [backend.xxx] 的名字；fx run --backend 名字 可以临时换
+verifier = ""           # fx verify 用哪个后端；空着 = 和 solver 一样。解题和验证用不同的模型，错误才不容易一起错
+                        # （例如 solver = "cloud"、verifier = "local"）；fx verify --backend 名字 可以临时换
+batch_size = 8          # 一批几道（发题手册实测：6–9 道最划算）
+batch_size_multi = 6    # 要查几块检材的题，一批不超过 6 道（再多会中途压缩、漏答前面的题）
+followups = 1           # 漏答的题在同一个会话里自动追问几次
+max_tries = 2           # 一道题最多发出去几次（fx run 再跑时，没答出来的题会重发，到这个次数为止）
+per_evidence = 2        # 同一块检材最多同时跑几批：云端并行时别让几个 worker 抢同一块检材的取证软件和 CPU
+hold_nudge = true       # 卡在加密上、没登记等人工的题：同一会话追问一句让 pi 用 wp.py hold 登记，pi 没登而回答里写了
+                        # 具体加密文件的，fx 代登（fx board / fx clue 里标"fx 代登"）；false = 不追问也不代登
+env_check = true        # fx run 开头查一次环境（只读，十几秒）：超级取证大师、火眼里有没有这一轮的检材，加密卷解没解开，
+                        # 检材原件在不在。缺的只提示、照样发题，记进黑板，fx board 数出受影响的题；fx check 随时单独看
+
+[backend.local]         # 本机模型（Strata，端口 8080）：只有一个推理槽，并发只能是 1
+provider = "strata"
+model = "qwen3.8-flash-next-iq3_s"
+concurrency = 1
+# 本机模型没在运行时 fx 不发题，直接提示怎么启动（下面这句就是提示的内容）
+start_hint = '双击 start-pi.cmd，或者运行 powershell -ExecutionPolicy Bypass -File D:\LocalLLM\scripts\start-qwen38.ps1（约 1 分钟）'
+
+[backend.cloud]         # 云端模型：DeepSeek V4.1 Flash（2026-11-19 接入，代替 GLM 跑全流程；便宜）。地址和接口参数在
+provider = "deepseek"   # %USERPROFILE%\.pi\agent\models.json 的 providers.deepseek，密钥在同目录 auth.json，都不在工作区里
+model = "deepseek-flash"
+thinking = "high"       # pi 的 --thinking：不写的话 pi 不开思考（实测思考 token 为 0）；high = DeepSeek 的 reasoning_effort high
+concurrency = 5         # 几路并行；每路是一个 pi 会话，工具在本机跑（看 CPU 再调）
+cloud = true            # 工具输出截断放宽到 16000 / 32000 字符（上下文大的云端模型）
+chat_extra = { reasoning_effort = "high" }   # fx verify 的"复读"直接问模型时附带的请求参数（DeepSeek 可选 low / high / max）
+clue_line = true        # 消息里请它把顺路碰到的口令、密钥在回答末尾写一行"线索：…"（记到线索板，fx clue 看）。
+                        # 本机模型没开：多一条格式要求，怕它把三行格式写乱
+# 价格（元 / 百万 token；2026-11 官网 api-docs.deepseek.com/zh-cn/quick_start/pricing）：in = 没命中缓存的输入，hit = 缓存命中，
+# out = 输出（含思考）。工作日北京时间 peak_hours 内按 peak 倍。fx 按它估每批花费（fx board / fx runs / fx grade 里看）。
+price = { in = 1.0, hit = 0.02, out = 4.0, peak = 2.0, peak_hours = "9-12,14-18" }
+budget = 20             # 这个后端在一次运行里估计花到这么多（元）就不再发新的一批（正在跑的跑完）；调高后重跑同样的命令接着做
+
+[backend.glm]           # 智谱 GLM 5.3（providers.glm）。比赛时用：enabled 改 true，fx go --backend glm
+enabled = true          # 2026-11-21 比赛开启（用户："fx的模型换glm 5.3"）。关着时 --backend glm 会被拒绝、一个请求都不发
+provider = "glm"
+model = "glm-5.3"
+thinking = "high"       # pi 的 --thinking：不写的话 pi 不开思考
+concurrency = 4
+cloud = true
+chat_extra = { reasoning_effort = "high" }   # GLM 5.3 可选 low / high / max
+clue_line = true
+
+[backend.mock]          # 不调模型，编假答案，只用来试流程：fx run --backend mock
+kind = "mock"
+concurrency = 3
+
+# 自动提交（fx submit、fx go --submit）。比赛平台各不相同：fx 只管交哪些题、交没交过，怎么交由下面这条命令决定，
+# 每交一题调一次。没有提交接口的比赛不用配，fx export 导出"题号.答案"照着抄。配的时候把下面几行开头的 # 去掉。
+# [submit]
+# kind = "command"
+# command = ["python", "harness/submit_example.py", "{qid}", "{answer}"]   # 样例脚本，拿到平台接口后照里面的说明改
+# risk = ["低", "中"]     # 自动交哪些档位；高风险的留给人看过再交（fx submit --risk 高 --only 题号）
+# resubmit = false        # 交过以后答案又变了要不要重交：平台允许改答案才开（有的比赛每题只能交一次）
+# interval = 0.5          # 两次提交之间隔几秒（平台限速时用）
+# timeout = 60

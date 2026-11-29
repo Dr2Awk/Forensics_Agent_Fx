@@ -1,0 +1,13 @@
+{
+  "version": "1.0.3",
+  "id": "paddleocr-mcp",
+  "name": "PaddleOCR MCP服务",
+  "desc": "paddleocr-mcp 是基于 PaddleOCR 3.6 (PP-OCRv5) 的图片文字识别 MCP 组件，支持中英文混排 OCR，模型已预置在 models/ 目录，完全离线可用。使用前请确保本机已安装 Python 3.10+ 及 paddleocr、mcp 等依赖。提供 ocr_image 工具：传入图片绝对路径，返回识别文字、置信度及坐标。",
+  "cmdType": "stdio",
+  "command": "uv",
+  "args": [
+    "run",
+    "paddleocr_mcp_server.py"
+  ],
+  "envs": []
+}

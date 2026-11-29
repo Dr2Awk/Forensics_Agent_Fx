@@ -1,0 +1,6 @@
+#!/bin/sh
+# vol = Volatility 3（装在 dx 里）。符号索引缓存固定在 tools/vol-cache（建一次要约 4 分钟，已经建好），默认离线。
+# 本地符号包里没有这个内核、又能联网时：VOL_ONLINE=1 vol …（只从微软符号服务器下这一个 PDB 转成符号表）
+# 一条命令跑完常用插件出摘要：python tools/mem.py <内存镜像> --name <编号>
+if [ -n "$VOL_ONLINE" ]; then OFF=""; else OFF="--offline"; fi
+exec /d/Forensics/tools/dissect-env/Scripts/vol.exe --cache-path "D:/Forensics/tools/vol-cache" $OFF "$@"

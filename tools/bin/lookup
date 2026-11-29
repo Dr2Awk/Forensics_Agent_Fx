@@ -1,0 +1,4 @@
+#!/bin/sh
+# lookup = 离线查询：IP 归属地、手机号段/座机区号、身份证号、银行卡号、IMEI（说明见 tools/lookup.py 开头，数据见 tools/lookup-data/SOURCES.md）
+# -I：Python 不读 PYTHON* 环境变量、不把脚本目录放进 sys.path；-I 会忽略 PYTHONUTF8，所以另加 -X utf8
+PYTHONUTF8=1 exec /c/ProgramData/miniconda3/python.exe -I -X utf8 D:/Forensics/tools/lookup.py "$@"

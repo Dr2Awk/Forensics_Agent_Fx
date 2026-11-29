@@ -1,0 +1,5 @@
+#!/bin/sh
+# ocr = 离线 OCR 命令行（PaddleOCR，和 ocr MCP 的 ocr_image 同一套模型）；ocr --spec <音频> 画频谱图再认里面的字；
+# ocr index <编号>|--all 给检材的图建 OCR 索引（后台认，结果 case/<编号>/ocr.tsv，cs 能搜；--status 看进度、--stop 停）。说明见 tools/ocr.py 开头
+# -I：图片、音频当不可信数据，Python 不读 PYTHON* 环境变量、不把当前目录放进 sys.path；-I 会忽略 PYTHONUTF8，所以另加 -X utf8
+exec D:/Forensics/tools/paddleocr-mcp/.venv/Scripts/python.exe -I -X utf8 D:/Forensics/tools/ocr.py "$@"

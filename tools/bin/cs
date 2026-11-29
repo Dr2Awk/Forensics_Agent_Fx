@@ -1,0 +1,4 @@
+#!/bin/sh
+# cs = case search：一条命令搜遍 case/ 里所有已提取的结果（说明见 tools/cs.py 开头）
+# 脚本路径写成 D:/ 形式：pi 常先 export MSYS_NO_PATHCONV=1，那时 /d/... 不会被改写，Windows 版 Python 就找不到文件
+PYTHONUTF8=1 exec /c/ProgramData/miniconda3/python.exe D:/Forensics/tools/cs.py "$@"

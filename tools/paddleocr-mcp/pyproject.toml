@@ -1,0 +1,18 @@
+[project]
+name = "paddleocr-mcp"
+version = "1.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "paddlepaddle==3.0.0",
+  "paddleocr==3.6.0",
+  "paddlex==3.6.1",
+  "mcp==1.27.2",
+  "opencv-contrib-python==4.10.0.84",
+  "numpy==2.3.5",
+  "Pillow==12.2.0",
+  "shapely==2.1.2",
+  "pyclipper==1.4.0",
+  "httpx==0.28.1",
+  "httpx-sse==0.4.3",
+  "anyio==4.13.0",
+]

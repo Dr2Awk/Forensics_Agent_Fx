@@ -1,0 +1,32 @@
+#!/bin/bash
+# hayabusa：Windows 事件日志（evtx）快速分析，自带 Sigma/hayabusa 规则（tools/hayabusa/rules）。时间是北京时间（+08:00），-U 改 UTC。
+#   hayabusa logon-summary -d <evtx目录> [-o tmp/logon]      成功/失败登录汇总（账号、来源 IP、次数、首末次时间）；-o 存两个 CSV
+#   hayabusa dfir-timeline -d <evtx目录> -o tmp/x.csv       规则命中时间线（4 个 evtx 约 1.5 分钟；整个 Logs 目录更久）
+#   hayabusa search -d <evtx目录> -k "关键词"               按关键词搜所有事件（-r 正则）
+#   hayabusa eid-metrics -d <evtx目录>                      每个事件 ID 有多少条
+#   -f x.E01 --e01：单个 E01 不用拷出来，直接扫里面全部 evtx（只读）；-d 加 --e01 指放镜像的目录（往下搜三层），
+#   -d 直接给 E01 会报“目录名称无效”。镜像里个别目录读不了时会报 [ERROR]/[WARN] 且退出码是 1，结果照常可用。
+# 包装做的事：补 -q（不打横幅）-K（不带颜色）-Q（不在当前目录写 logs/）；dfir-timeline、pivot-keywords-list 补 -w
+# （不进交互向导）；终端表格去掉边框线和颜色码（省篇幅）。update-rules 会联网改规则，默认拦住（HAYABUSA_ALLOW_UPDATE=1 放行）。
+# 本地补丁（2026-11-20），不在队友包里。
+EXE=/d/Forensics/tools/hayabusa/hayabusa-4.4.0-win-x64.exe
+sub="${1:-help}"
+case "$sub" in
+  update-rules)
+    if [ "${HAYABUSA_ALLOW_UPDATE:-}" != 1 ]; then
+      echo "[hayabusa] update-rules 会联网下载新规则，考场离线用不了；规则已在 tools/hayabusa/rules。" >&2
+      exit 2
+    fi
+    exec "$EXE" "$@" ;;
+esac
+extra=()
+case "$sub" in
+  dfir-timeline|logon-summary|search|eid-metrics|log-metrics|pivot-keywords-list|extract-base64|computer-metrics|config-critical-systems|expand-list|level-tuning)
+    have() { local f; for f in "${@:2}"; do [ "$f" = "$1" ] && return 0; done; return 1; }
+    for f in -q -K -Q; do have "$f" "${@:2}" || extra+=("$f"); done
+    case "$sub" in dfir-timeline|pivot-keywords-list) have -w "${@:2}" || have --no-wizard "${@:2}" || extra+=(-w) ;; esac ;;
+esac
+shift 2>/dev/null
+# 表格的边框行（╭ ├ ╞ ╰ 开头）删掉，竖线换成 |，颜色码去掉；内容行原样
+"$EXE" "$sub" "${extra[@]}" "$@" 2>&1 | sed -E -e 's/\x1b\[[0-9;]*m//g' -e '/^[[:space:]]*(├|╭|╰|╞)/d' -e 's/│|┆/|/g'
+exit "${PIPESTATUS[0]}"

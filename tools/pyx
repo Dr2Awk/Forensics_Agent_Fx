@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /d/Forensics/tools/paddleocr-mcp/.venv/Scripts/python.exe "$@"

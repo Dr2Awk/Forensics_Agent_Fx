@@ -1,0 +1,3 @@
+#!/bin/sh
+# dissect 专用 Python（带 dissect.target / libewf）
+exec /d/Forensics/tools/dissect-env/Scripts/python.exe "$@"

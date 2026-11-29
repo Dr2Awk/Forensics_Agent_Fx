@@ -1,0 +1,108 @@
+{
+  "mcpServers": {
+    "myos-forensics": {
+      "type": "stdio",
+      "command": "D:/MYOS/Client/tools/mcp/myos_mcp_server.exe",
+      "args": [],
+      "cwd": "D:/MYOS/Client/tools/mcp",
+      "timeout": 600,
+      "description": "美亚「超级取证大师」(MYOS)：案件/检材查询、取证结果概览、镜像内文件检索、取证结果库 sqlite_query。电脑类检材的取证结果已由 tools/myos.py 导成 TSV 到 case/美亚/（先 cs）；这里补查导出里没有的。须先启动超级取证大师；连接失败先调 health_check_dbus。",
+      "exposure": "deferred",
+      "toolExposure": {
+        "myos-forensics.health_check_dbus": "direct",
+        "myos-forensics.query_open_cases": "direct",
+        "myos-forensics.query_materials": "direct",
+        "myos-forensics.load_case": "direct",
+        "myos-forensics.query_device_info": "direct",
+        "myos-forensics.query_computer_forensics_results_overview": "direct",
+        "myos-forensics.query_phone_forensics_results_overview": "direct",
+        "myos-forensics.quick_search_files": "direct",
+        "myos-forensics.quick_search_content": "direct",
+        "myos-forensics.sqlite_query": "direct",
+        "myos-forensics.query_*": "deferred",
+        "myos-forensics.open_case": "deferred",
+        "myos-forensics.wait_task_completion": "deferred",
+        "myos-forensics.start_computer_image_emulation_task": "deferred",
+        "myos-forensics.*": "hidden"
+      }
+    },
+    "jadx": {
+      "type": "stdio",
+      "command": "C:/ProgramData/miniconda3/python.exe",
+      "args": ["-I", "D:/Forensics/tools/jadx_bridge.py"],
+      "cwd": "D:/Forensics",
+      "timeout": 600,
+      "description": "APK 静态分析（JADX）：load_apk 加载样本后看 Manifest、主界面、类源码/Smali、字符串常量、交叉引用、资源。服务由启动脚本自动拉起，每个窗口一个（本地 8652、云端 8653），load_apk 不影响另一个窗口。按需加载：先 tool_search \"jadx\"。",
+      "exposure": "deferred",
+      "toolExposure": {
+        "rename_*": "hidden",
+        "clear_cache": "hidden"
+      }
+    },
+    "ssh": {
+      "type": "stdio",
+      "command": "~/.QikoAgent/user-mcp/qiko-forensics-server-mcp/node.exe",
+      "args": [
+        "~/.QikoAgent/user-mcp/qiko-forensics-server-mcp/ssh-mcp-tool.cjs",
+        "--config-file",
+        "~/.ssh-mcp-tool/servers.json",
+        "--watch-config"
+      ],
+      "cwd": "~/.QikoAgent/user-mcp/qiko-forensics-server-mcp",
+      "env": { "SSH_MCP_WATCH_CONFIG": "true" },
+      "timeout": 600,
+      "description": "服务器取证（SSH）：在已登记的靶机上执行命令、上传/下载文件、测试连接。服务器清单在 ~/.ssh-mcp-tool/servers.json，用 open-config-ui 打开图形界面填写；破坏性命令会被安全策略拦截。按需加载：先 tool_search \"ssh\"。",
+      "exposure": "deferred"
+    },
+    "ocr": {
+      "type": "stdio",
+      "command": "D:/Forensics/tools/paddleocr-mcp/.venv/Scripts/python.exe",
+      "args": ["D:/Forensics/tools/paddleocr-mcp/paddleocr_mcp_server.py"],
+      "cwd": "D:/Forensics/tools/paddleocr-mcp",
+      "env": {
+        "PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK": "True",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8"
+      },
+      "timeout": 300,
+      "description": "图片文字识别（PaddleOCR PP-OCRv5，完全离线）：ocr_image 传图片绝对路径，返回每行文字、置信度和坐标。lang 只用默认 ch（中英混排都能识别），不要传别的语言。",
+      "exposure": "direct"
+    },
+    "ida": {
+      "type": "stdio",
+      "command": "C:/ProgramData/miniconda3/python.exe",
+      "args": ["-I", "D:/Forensics/tools/ida_mcp.py"],
+      "cwd": "D:/Forensics",
+      "timeout": 480,
+      "description": "IDA Pro 9.5 无界面逆向（tools/ida.py + idalib + Hex-Rays 反编译，全离线）：ida_info/funcs/strings/imports/exports/decomp/disasm/xrefs/find/callers/callees/main/bytes/crypto。传样本路径即可，第一次分析几秒到几分钟，数据库缓存在 cache/ida/。要先 tool_search \"ida\" 加载。简单看 PE 仍用 python tools/peinfo.py、strings 用 tools/strs.py。",
+      "exposure": "deferred",
+      "toolExposure": {
+        "ida_py": "deferred"
+      }
+    },
+    "ida-assist": {
+      "type": "stdio",
+      "command": "C:/Users/dell/AppData/Roaming/Hex-Rays/IDA Pro/plugins/assist/bin/assist.exe",
+      "args": ["--mcp"],
+      "timeout": 600,
+      "description": "IDA Assist 的 MCP 桥（读你已经在 IDA 图形界面里打开的数据库）。默认关：要用时先把 enabled 改成 true，再手动开 IDA、载入样本、Edit→Plugins→Assist，在 Settings 里把要自动化的能力设成 On（Ask/Off 对外部 MCP 客户端等于不可用），然后 pi 里 /mcp 重连。本机 idapro.hexlic 没有 ASSIST 授权码，Assist 本体能否起来未验证；桥本身用 assist.exe --diagnose 检查。",
+      "enabled": false,
+      "exposure": "deferred"
+    },
+    "thunder": {
+      "type": "stdio",
+      "command": "C:/ProgramData/miniconda3/python.exe",
+      "args": ["-I", "D:/Forensics/tools/thunder_mcp.py"],
+      "cwd": "D:/Forensics",
+      "timeout": 900,
+      "description": "雷电APP智能分析（APK/IPA）：apk_report 一步出应用名、包名、版本、启动 Activity、文件哈希、签名证书（MD5/SHA1/SHA256、所有者、有效期）、加固、权限、SDK/三方线索，decompile=true 再给 JADX 源码目录（之后 rg 搜）。query 只读查询，run 是脱壳/动态/抓包/Frida（须先问用户）。需要雷电APP智能分析在运行。",
+      "exposure": "deferred",
+      "toolExposure": {
+        "apk_report": "direct",
+        "query": "deferred",
+        "run": "deferred"
+      }
+    },
+    "rea": { "enabled": false }
+  }
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# dnspy：.NET 程序（C#/VB 写的 exe、dll）反编译成 C#（dnSpyEx 6.6.0 的命令行版 dnSpy.Console）。
+#   先确认是 .NET：dx tools/peinfo.py x.exe（看 .NET 一栏）；不是 .NET 的用 IDA（tools/ida.py）。
+#   dnspy x.exe -o tmp/dn_x                 整个程序集反编译成工程（.cs 文件），再 grep 关键词、密钥、URL
+#   dnspy -t 命名空间.类名 x.exe             只把一个类型反编译到屏幕
+#   dnspy -l IL x.dll -o tmp/dn_il          输出 IL；--no-resources 不解包资源
+# 本地补丁（2026-11-20），不在队友包里。
+exec /d/Forensics/tools/dnspy/dnSpy.Console.exe --no-color "$@"

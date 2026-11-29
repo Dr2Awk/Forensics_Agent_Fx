@@ -1,0 +1,19 @@
+#!/bin/bash
+# memproc：MemProcFS 取证模式导出（说明见 tools/memproc.py 开头）。用 tools/memprocfs-env 的 Python 跑。
+# Git Bash 会把 /sys、/forensic/csv 这类 MemProcFS 虚拟路径改写成 Windows 路径，--ls/--cat 就什么也读不到。
+# 所以这里关掉自动改写：--ls/--cat 后面的虚拟路径原样传，镜像路径、--out、-o 这些真路径用 cygpath 自己转。
+# 本地补丁（2026-11-20），不在队友包里。
+args=(); prev=
+for a in "$@"; do
+  case "$prev" in
+    --ls|--cat) ;;                                   # 虚拟路径，原样
+    *) case "$a" in
+         --ls=*|--cat=*) ;;
+         --out=/*|--output=/*) a="${a%%=*}=$(cygpath -m -- "${a#*=}")" ;;
+         /*) a=$(cygpath -m -- "$a") ;;
+       esac ;;
+  esac
+  args+=("$a"); prev=$a
+done
+export MSYS2_ARG_CONV_EXCL='*' MSYS_NO_PATHCONV=1 PYTHONUTF8=1
+exec /d/Forensics/tools/memprocfs-env/Scripts/python.exe -X utf8 D:/Forensics/tools/memproc.py "${args[@]}"

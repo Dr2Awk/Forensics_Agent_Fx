@@ -1,0 +1,4 @@
+#!/bin/sh
+# drone = 无人机痕迹一次看全：大疆飞行记录、航拍照片/视频元数据、SRT 遥测、DAT、ArduPilot/PX4 日志、KML/GPX/CSV 轨迹
+# 用法见 tools/drone.py 开头；drone auto <检材编号> 从 files.tsv 找并解析，结果在 case/<编号>/drone/
+PYTHONUTF8=1 exec /c/ProgramData/miniconda3/python.exe -I -X utf8 D:/Forensics/tools/drone.py "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# asr = 离线语音转写：微信/QQ 的 silk、amr、opus/ogg、m4a/aac、mp3、wav → 每条一行"文件 时长 文本 数字读音"（说明见 tools/asr.py 开头）
+# -I：检材当不可信数据，Python 不读 PYTHON* 环境变量、不把脚本目录放进 sys.path；-I 会忽略 PYTHONUTF8，所以另加 -X utf8
+PYTHONUTF8=1 exec /c/ProgramData/miniconda3/python.exe -I -X utf8 D:/Forensics/tools/asr.py "$@"

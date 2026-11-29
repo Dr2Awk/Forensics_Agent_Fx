@@ -1,0 +1,13 @@
+#!/bin/sh
+# Git Bash 会把参数里的 /mnt/a/... 改写成 D:/Forensics/tools/PortableGit/mnt/a/...，WSL 就找不到文件。
+# 这个包装只对 wsl 这一条命令关掉改写；其他命令照常。
+export MSYS_NO_PATHCONV=1
+# 不依赖系统时区：把北京时间（POSIX 写法 CST-8 = UTC+8）传进 WSL，
+# 这样 TSK（fls/istat）、ewfinfo、date 打印的"本地时间"就是北京时间。
+: "${TZ:=CST-8}"
+export TZ
+case ":${WSLENV:-}:" in
+  *:TZ:*) ;;
+  *) export WSLENV="TZ${WSLENV:+:$WSLENV}" ;;
+esac
+exec /c/Windows/System32/wsl.exe "$@"

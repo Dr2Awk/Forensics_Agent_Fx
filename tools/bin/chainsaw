@@ -1,0 +1,30 @@
+#!/bin/bash
+# chainsaw：evtx 按 Sigma 规则狩猎、按条件搜索（WithSecure chainsaw 2.18.0，规则在 tools/chainsaw/）。
+#   chainsaw hunt <evtx目录或文件>                 自动带上 sigma 规则 + 映射 + chainsaw 自带规则，表格输出命中
+#   chainsaw hunt <evtx目录> --csv -o tmp/cs       每类命中存一个 CSV（登录爆破、RDP、服务安装、日志清除、sigma……）
+#   chainsaw search -t 'Event.System.EventID: =4624' <evtx目录>     按字段条件搜（多个 -t 是"且"）
+#   chainsaw search "mimikatz" -i <evtx目录>       按关键词搜（-e 正则）
+# 时间：hunt 的 timestamp 列已是北京时间（+08:00）；search 原样打印整条事件，里面的 SystemTime 是 UTC（带 Z），要 +8。
+# 包装做的事：不打横幅、不带颜色；hunt、search 补 --skip-errors（真检材常有坏块的 evtx，不加会整个中止）和
+# --timezone Asia/Shanghai；hunt 没写 -s/-r/-m 时补上规则路径。
+# 本地补丁（2026-11-20），不在队友包里。
+D=/d/Forensics/tools/chainsaw
+EXE=$D/chainsaw_x86_64-pc-windows-msvc.exe
+# 传给 exe 的规则路径写成 D:/ 形式：pi 常先 export MSYS_NO_PATHCONV=1，那时 /d/... 不会被改写，chainsaw 就找不到规则
+DW=D:/Forensics/tools/chainsaw
+export NO_COLOR=1
+sub="${1:-}"
+[ -z "$sub" ] && exec "$EXE" --no-banner --help
+shift
+args=("$@")
+have() { local f a; for a in "${args[@]}"; do for f in "$@"; do [ "$a" = "$f" ] || [[ "$a" == "$f="* ]] && return 0; done; done; return 1; }
+extra=()
+case "$sub" in
+  hunt|search)
+    if [ "$sub" = hunt ] && ! have -s --sigma -r --rule -m --mapping; then
+      extra+=(-s "$DW/sigma/rules" -m "$DW/mappings/sigma-event-logs-all.yml" -r "$DW/rules")
+    fi
+    have --skip-errors || extra+=(--skip-errors)
+    have --timezone --local || extra+=(--timezone Asia/Shanghai) ;;
+esac
+exec "$EXE" --no-banner "$sub" "${extra[@]}" "${args[@]}"

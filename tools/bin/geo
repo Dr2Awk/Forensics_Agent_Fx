@@ -1,0 +1,4 @@
+#!/bin/sh
+# geo = 离线地理工具：坐标反查地名（OSM 离线地名库）、WGS-84/GCJ-02/BD-09 互转、度分秒、距离方位、地名找坐标（说明见 tools/geo.py 开头，数据见 tools/geo-data/SOURCES.md）
+# -I：Python 不读 PYTHON* 环境变量、不把脚本目录放进 sys.path；-I 会忽略 PYTHONUTF8，所以另加 -X utf8
+PYTHONUTF8=1 exec /c/ProgramData/miniconda3/python.exe -I -X utf8 D:/Forensics/tools/geo.py "$@"

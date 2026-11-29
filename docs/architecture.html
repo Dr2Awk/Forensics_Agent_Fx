@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>取证智能体架构</title>
+<style>
+:root{
+  --bg:#f7f6f2; --fg:#1f2328; --muted:#5f6670; --faint:#8a9099;
+  --panel:#ffffff; --band:#eeece5; --line:#d4cfc4; --strong:#8f8a80;
+  --accent:#c2410c; --accent-soft:#fdeadd;
+  --ok:#1a7f37; --ok-bg:#dcf3e2; --part:#8a5a00; --part-bg:#f9edc8;
+  --no:#b42318; --no-bg:#fbe1de; --na:#5f6670; --na-bg:#e9ebee;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131518; --fg:#e8e8e5; --muted:#a6acb5; --faint:#7f868f;
+    --panel:#1c1f24; --band:#181b1f; --line:#353a42; --strong:#5d646e;
+    --accent:#fb923c; --accent-soft:#3b2416;
+    --ok:#56d364; --ok-bg:#16301f; --part:#e3b341; --part-bg:#33290e;
+    --no:#f47067; --no-bg:#3a1c1a; --na:#a6acb5; --na-bg:#262a30;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131518; --fg:#e8e8e5; --muted:#a6acb5; --faint:#7f868f;
+  --panel:#1c1f24; --band:#181b1f; --line:#353a42; --strong:#5d646e;
+  --accent:#fb923c; --accent-soft:#3b2416;
+  --ok:#56d364; --ok-bg:#16301f; --part:#e3b341; --part-bg:#33290e;
+  --no:#f47067; --no-bg:#3a1c1a; --na:#a6acb5; --na-bg:#262a30;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font:15px/1.65 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;
+}
+main{max-width:1380px; margin:0 auto; padding:28px 16px 64px}
+h1{font-size:26px; line-height:1.3; margin:0 0 6px}
+h2{font-size:19px; margin:44px 0 6px}
+p{margin:6px 0}
+.lede{color:var(--muted); max-width:900px}
+code{font-family:"Cascadia Mono",Consolas,ui-monospace,monospace; font-size:.9em; background:var(--band); padding:1px 5px; border-radius:4px}
+.flow{
+  margin:18px 0 4px; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:var(--panel);
+  font-size:15px;
+}
+.flow b{font-weight:700}
+figure{margin:14px 0 0}
+.fig{overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:14px 12px}
+.fig svg{display:block; width:100%; min-width:1060px; height:auto; color:var(--fg); font-family:inherit}
+figcaption{color:var(--muted); font-size:14px; margin-top:8px; max-width:1100px}
+.fig svg .bx{fill:var(--panel); stroke:var(--strong); stroke-width:1.2}
+.fig svg .band{fill:var(--band); stroke:var(--line); stroke-width:1}
+.fig svg .chip{fill:var(--panel); stroke:var(--line); stroke-width:1}
+.fig svg .grp{fill:none; stroke:var(--strong); stroke-width:1; stroke-dasharray:5 4}
+.fig svg .t{font-size:14.5px; font-weight:700; fill:currentColor}
+.fig svg .l{font-size:13px; fill:currentColor}
+.fig svg .b{font-weight:700}
+.fig svg .s{font-size:12.5px; font-weight:400; fill:var(--muted)}
+.fig svg .m{fill:var(--faint)}
+.fig svg .acc{fill:var(--accent); font-weight:700}
+.fig svg .lab{font-size:12px; fill:var(--muted)}
+.fig svg .ar{fill:none; stroke:currentColor; stroke-width:1.4}
+.fig svg .bus{fill:none; stroke:var(--strong); stroke-width:1.4}
+.tw{overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel)}
+table{border-collapse:collapse; width:100%; font-size:14px; min-width:760px}
+th,td{text-align:left; vertical-align:top; padding:9px 12px; border-bottom:1px solid var(--line)}
+th{font-weight:700; background:var(--band); white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.k{white-space:nowrap; font-weight:700}
+.grp-row td{background:var(--band); font-weight:700; color:var(--muted); font-size:13px; padding:6px 12px}
+.st{display:inline-block; white-space:nowrap; font-size:12.5px; font-weight:700; padding:1px 8px; border-radius:999px}
+.st.ok{color:var(--ok); background:var(--ok-bg)}
+.st.part{color:var(--part); background:var(--part-bg)}
+.st.no{color:var(--no); background:var(--no-bg)}
+.st.na{color:var(--na); background:var(--na-bg)}
+.legend{display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 10px; color:var(--muted); font-size:13.5px}
+ul.gaps{padding-left:20px; margin:8px 0}
+ul.gaps li{margin:5px 0}
+.foot{color:var(--faint); font-size:13px; margin-top:40px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>取证智能体架构（现状）</h1>
+<p class="lede">D:\Forensics 工作区，2026-11-20 盘点，工具库已按截图补齐并跑过回归测试（42 项全过）。整理自 README、AGENTS.md、<code>.pi/</code> 配置、<code>harness/</code> 源码和本机实际安装情况。</p>
+
+<div class="flow">
+  <b>一句话：</b>你运行入口 → <b>fx</b> 把题目按检材分批 → 每批交给一个 <b>pi</b> 会话（AGENTS.md 规矩 + 技能 + 守卫）→ pi 调本机工具和取证软件 → 所有结果落在<b>文件黑板</b>（case/、wp/、runs/）→ fx 按风险档验证、导出、提交。
+</div>
+
+<h2>图 1　五层结构和文件黑板</h2>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1330 890" role="img" aria-label="五层架构：入口、fx 编排层、pi 引擎和模型、工具层（含 2026-11-20 补齐的命令行工具）；右侧是所有层共享的文件黑板，等人工清单回到人手里">
+<defs><marker id="f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="currentColor"/></marker></defs>
+
+<!-- 入口行 -->
+<rect class="bx" x="20" y="20" width="220" height="100" rx="8"/>
+<text class="t" x="36" y="46">比赛平台</text>
+<text class="l" x="36" y="74">题目文件</text>
+<text class="l" x="36" y="98">检材（只读）</text>
+<line class="ar" x1="240" y1="70" x2="308" y2="70" marker-end="url(#f1a)"/>
+<text class="lab" x="274" y="62" text-anchor="middle">题目 · 检材</text>
+
+<rect class="bx" x="310" y="20" width="590" height="100" rx="8"/>
+<text class="t" x="326" y="44">启动入口</text>
+<text class="l" x="326" y="68">prep.cmd → map.cmd<tspan class="s" dx="12">检材预处理，收割取证软件的结果</tspan></text>
+<text class="l" x="326" y="89">fx go<tspan class="s" dx="12">批量自动答题：run → wake → verify →（submit）</tspan></text>
+<text class="l" x="326" y="110">start-pi.cmd · ask.cmd<tspan class="s" dx="12">交互窗口，人工成批发题</tspan></text>
+
+<rect class="bx" x="980" y="20" width="270" height="100" rx="8"/>
+<text class="t" x="996" y="44">你（人）</text>
+<text class="l" x="996" y="68">开模型 · 火眼 · 超级取证大师</text>
+<text class="l" x="996" y="89">批准仿真 · 脱壳 · 跑样本</text>
+<text class="l" x="996" y="110">解开等人工的加密对象</text>
+<line class="ar" x1="980" y1="70" x2="902" y2="70" marker-end="url(#f1a)"/>
+<text class="lab" x="941" y="62" text-anchor="middle">运行</text>
+
+<!-- fx 编排层 -->
+<rect class="band" x="20" y="150" width="880" height="140" rx="10"/>
+<text class="t" x="36" y="175">fx 编排层<tspan class="s" dx="12">harness/fx.py + fxlib · 配置在 profiles/default.toml</tspan></text>
+<rect class="bx" x="36" y="188" width="152" height="64" rx="7"/>
+<text class="t" x="112" y="215" text-anchor="middle">plan</text>
+<text class="s" x="112" y="238" text-anchor="middle">题目按检材分批</text>
+<line class="ar" x1="188" y1="220" x2="208" y2="220" marker-end="url(#f1a)"/>
+<rect class="bx" x="210" y="188" width="152" height="64" rx="7"/>
+<text class="t" x="286" y="215" text-anchor="middle">run</text>
+<text class="s" x="286" y="238" text-anchor="middle">并发批次 · 漏答追问</text>
+<line class="ar" x1="362" y1="220" x2="382" y2="220" marker-end="url(#f1a)"/>
+<rect class="bx" x="384" y="188" width="152" height="64" rx="7"/>
+<text class="t" x="460" y="215" text-anchor="middle">clue · wake</text>
+<text class="s" x="460" y="238" text-anchor="middle">新线索 → 重发</text>
+<line class="ar" x1="536" y1="220" x2="556" y2="220" marker-end="url(#f1a)"/>
+<rect class="bx" x="558" y="188" width="152" height="64" rx="7"/>
+<text class="t" x="634" y="215" text-anchor="middle">verify</text>
+<text class="s" x="634" y="238" text-anchor="middle">复读 · 盲做 · 裁定</text>
+<line class="ar" x1="710" y1="220" x2="730" y2="220" marker-end="url(#f1a)"/>
+<rect class="bx" x="732" y="188" width="152" height="64" rx="7"/>
+<text class="t" x="808" y="215" text-anchor="middle">export · submit</text>
+<text class="s" x="808" y="238" text-anchor="middle">按风险档提交</text>
+<text class="s" x="36" y="276">fx board / grade / runs：全卷进度 · 风险档 · ¥ 花费 · 对答案评分</text>
+<line class="ar" x1="900" y1="220" x2="978" y2="220" marker-end="url(#f1a)"/>
+<text class="lab" x="940" y="212" text-anchor="middle">写事件</text>
+
+<line class="ar" x1="650" y1="290" x2="650" y2="328" marker-end="url(#f1a)"/>
+<text class="lab" x="660" y="314">每批开一个 pi 会话（run · wake · verify）</text>
+
+<!-- 模型 -->
+<rect class="band" x="20" y="330" width="310" height="170" rx="10"/>
+<text class="t" x="36" y="355">模型</text>
+<text class="l b" x="36" y="381">本地 Qwen3.8-Flash-Next</text>
+<text class="s" x="36" y="400">Strata :8080 · 单槽 · 128K · RTX 3090</text>
+<text class="l b" x="36" y="428">云端 DeepSeek V4.1 Flash</text>
+<text class="s" x="36" y="447">5 路并发 · 1M 上下文 · 每轮 ¥20 封顶</text>
+<text class="s" x="36" y="481">GLM 5.3（已关）· 赛方云端（比赛时开）</text>
+<line class="ar" x1="400" y1="415" x2="332" y2="415" marker-end="url(#f1a)"/>
+<text class="lab" x="366" y="407" text-anchor="middle">API</text>
+
+<!-- pi 引擎 -->
+<rect class="band" x="400" y="330" width="500" height="170" rx="10"/>
+<text class="t" x="416" y="355">pi 引擎<tspan class="s" dx="12">一批题一个 headless 会话；交互窗口用同一套</tspan></text>
+<rect class="chip" x="416" y="368" width="226" height="56" rx="6"/>
+<text class="l b" x="430" y="391">AGENTS.md</text>
+<text class="s" x="430" y="411">硬规矩 · 查找顺序 · 答题格式</text>
+<rect class="chip" x="658" y="368" width="226" height="56" rx="6"/>
+<text class="l b" x="672" y="391">技能 28 + 厂商 6</text>
+<text class="s" x="672" y="411">按题型路由的方法手册</text>
+<rect class="chip" x="416" y="432" width="226" height="56" rx="6"/>
+<text class="l b" x="430" y="455">forensics-guard.ts 守卫</text>
+<text class="s" x="430" y="475">计时 · 截断 · 接管压缩 · 拦截</text>
+<rect class="chip" x="658" y="432" width="226" height="56" rx="6"/>
+<text class="l b" x="672" y="455">fx-blind.ts</text>
+<text class="s" x="672" y="475">盲做、裁定时屏蔽旧答案</text>
+<line class="ar" x1="900" y1="415" x2="978" y2="415" marker-end="url(#f1a)"/>
+<text class="lab" x="940" y="407" text-anchor="middle">记答案</text>
+
+<line class="ar" x1="650" y1="500" x2="650" y2="538" marker-end="url(#f1a)"/>
+<text class="lab" x="660" y="524">bash · powershell · MCP 调用</text>
+
+<!-- 工具层 -->
+<rect class="band" x="20" y="540" width="880" height="330" rx="10"/>
+<text class="t" x="36" y="565">工具层<tspan class="s" dx="12">每次调用先过守卫</tspan></text>
+
+<rect class="bx" x="36" y="578" width="190" height="172" rx="7"/>
+<text class="l b" x="50" y="601">MCP 服务器（7）</text>
+<text class="l" x="50" y="625">myos-forensics（49）</text>
+<text class="l" x="50" y="644">jadx（headless）</text>
+<text class="l" x="50" y="663">ocr（PaddleOCR v5）</text>
+<text class="l" x="50" y="682">ida（idalib 9.5）</text>
+<text class="l" x="50" y="701">ssh（服务器靶机）</text>
+<text class="l m" x="50" y="720">thunder（雷电没装）</text>
+<text class="l m" x="50" y="739">ida-assist（关）</text>
+
+<rect class="bx" x="240" y="578" width="236" height="172" rx="7"/>
+<text class="l b" x="254" y="601">工作区脚本 tools/（47 个）</text>
+<text class="s" x="254" y="625">检索</text><text class="l" x="292" y="625">cs · kb · wp</text>
+<text class="s" x="254" y="644">提取</text><text class="l" x="292" y="644">prep · fslist · *_facts</text>
+<text class="l" x="292" y="663">leapp · mem · tab2db</text>
+<text class="s" x="254" y="682">解析</text><text class="l" x="292" y="682">sqlq · blob · wa · pst</text>
+<text class="s" x="254" y="701">逆向</text><text class="l" x="292" y="701">peinfo · yarascan · strs</text>
+<text class="s" x="254" y="720">换算</text><text class="l" x="292" y="720">ts · lookup · qr · asr</text>
+<text class="s" x="254" y="739">其他</text><text class="l" x="292" y="739">volkey · emu · arclist</text>
+
+<rect class="bx" x="490" y="578" width="206" height="172" rx="7"/>
+<text class="l b" x="504" y="601">运行环境</text>
+<text class="l" x="504" y="625">dissect-env · dx</text>
+<text class="l" x="504" y="644">vol3 2.28 · regipy · yara</text>
+<text class="l" x="504" y="663">pyx：numpy · opencv</text>
+<text class="l" x="504" y="682">Miniconda 3.13 · Git Bash</text>
+<text class="l" x="504" y="701">WSL Ubuntu：TSK · ewf</text>
+<text class="l acc" x="504" y="720">WSL Kali：kali 前缀接入</text>
+<text class="l" x="504" y="739">tshark 4.4 · exiftool 13</text>
+
+<rect class="bx" x="710" y="578" width="174" height="172" rx="7"/>
+<text class="l b" x="724" y="601">商业取证软件</text>
+<text class="l" x="724" y="625">超级取证大师（MCP）</text>
+<text class="s" x="736" y="644">myos.py 建案 · 收割</text>
+<text class="l" x="724" y="663">火眼证据分析（ges）</text>
+<text class="s" x="736" y="682">挂载目录 · 结果收割</text>
+<text class="l" x="724" y="701">火眼仿真（要批准）</text>
+<text class="l m" x="724" y="720">雷电 APP（没装）</text>
+<text class="l" x="724" y="739">弘连 ForensicDesktop</text>
+
+<rect class="bx" x="36" y="764" width="848" height="96" rx="7"/>
+<text class="l b acc" x="50" y="787">命令行工具<tspan class="s" dx="10">2026-11-20 补齐 · tools/bin 包装 · 写法见 kali --help 和各技能</tspan></text>
+<text class="s" x="50" y="811">Kali</text><text class="l" x="104" y="811">binwalk · foremost · photorec · bulk_extractor</text>
+<text class="l" x="104" y="830">steghide · zsteg · olevba · pdfid · sqlcipher</text>
+<text class="l" x="104" y="849">esedbexport · vshadowinfo · extundelete · pypykatz 等</text>
+<text class="s" x="510" y="811">Windows</text><text class="l" x="576" y="811">hayabusa · chainsaw（evtx）</text>
+<text class="l" x="576" y="830">memproc（MemProcFS 内存）</text>
+<text class="l" x="576" y="849">dnspy（.NET）· mvt（iOS）· mp3stego</text>
+
+<line class="ar" x1="902" y1="650" x2="978" y2="650" marker-start="url(#f1a)" marker-end="url(#f1a)"/>
+<text class="lab" x="940" y="642" text-anchor="middle">写入 · 检索</text>
+
+<!-- 数据层 -->
+<text class="t" x="980" y="142">数据层：文件黑板</text>
+<rect class="bx" x="980" y="150" width="270" height="140" rx="8"/>
+<text class="l b" x="996" y="176">harness/runs/&lt;run&gt;/</text>
+<text class="l" x="996" y="202">events.jsonl：只追加的事件流</text>
+<text class="l" x="996" y="224">重跑同一条命令 = 续跑</text>
+<text class="l" x="996" y="246">每批回答原文 · report.md</text>
+
+<rect class="bx" x="980" y="330" width="270" height="170" rx="8"/>
+<text class="l b" x="996" y="356">wp/ · handoff/ · kb/</text>
+<text class="l" x="996" y="382">answers.md · .jsonl（守卫记）</text>
+<text class="l" x="996" y="404">WP-xxxx.md：一题一份</text>
+<text class="l" x="996" y="426">hold.jsonl：等人工清单</text>
+<text class="l" x="996" y="448">handoff/当前任务.md：交接</text>
+<text class="l" x="996" y="470">kb/ 知识库 · tmp/out 截断全文</text>
+
+<rect class="bx" x="980" y="540" width="270" height="220" rx="8"/>
+<text class="l b" x="996" y="566">case/（prep 提取结果）</text>
+<text class="l" x="996" y="592">&lt;编号&gt;/files.tsv · smalltext</text>
+<text class="l" x="996" y="614">facts.md · 各类提取表 .tsv</text>
+<text class="l" x="996" y="636">MAP.md · INDEX.md · 题目.md</text>
+<text class="l" x="996" y="658">美亚/ · 火眼/：软件结果</text>
+<text class="l" x="996" y="680">keys.tsv · locks.tsv：钥匙</text>
+<text class="l" x="996" y="702">addrs.tsv：虚拟币地址</text>
+<text class="s" x="996" y="740">pi 先 cs 搜这里，再碰原始检材</text>
+
+<path class="ar" d="M1250,422 H1274 V70 H1253" marker-end="url(#f1a)"/>
+<text class="lab" x="1282" y="236">等人工</text>
+<text class="lab" x="1282" y="252">清单</text>
+</svg>
+</div>
+<figcaption>各层之间只通过文件交换：fx 只往事件流里追加，pi 先查 case/ 再碰原始检材，答案由守卫自动记进 wp/，卡住的加密对象登记在 hold.jsonl 等你处理。橙色是 2026-11-20 这次补上、接给 pi 的；灰色是关闭或没装的。</figcaption>
+</figure>
+
+<h2>图 2　一道题在 fx 里怎么走</h2>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1330 390" role="img" aria-label="一道题的生命周期：登记、分批、作答、按风险档分流；中高风险进 verify，卡在加密上的进等人工回路，解开后 wake 重发">
+<defs><marker id="f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="currentColor"/></marker></defs>
+
+<rect class="bx" x="20" y="50" width="150" height="64" rx="7"/>
+<text class="t" x="95" y="77" text-anchor="middle">题目.md</text>
+<text class="s" x="95" y="99" text-anchor="middle">wp.py q --load 登记</text>
+<line class="ar" x1="170" y1="82" x2="208" y2="82" marker-end="url(#f2a)"/>
+
+<rect class="bx" x="210" y="50" width="160" height="64" rx="7"/>
+<text class="t" x="290" y="77" text-anchor="middle">plan</text>
+<text class="s" x="290" y="99" text-anchor="middle">按题里的检材编号分批</text>
+<line class="ar" x1="370" y1="82" x2="408" y2="82" marker-end="url(#f2a)"/>
+
+<rect class="bx" x="410" y="50" width="180" height="64" rx="7"/>
+<text class="t" x="500" y="77" text-anchor="middle">run：pi 会话</text>
+<text class="s" x="500" y="99" text-anchor="middle">一批 6–8 题，并发 1–5 路</text>
+<path class="ar" d="M470,50 C470,22 530,22 530,47" marker-end="url(#f2a)"/>
+<text class="lab" x="500" y="16" text-anchor="middle">漏答：同一会话追问 1 次</text>
+<line class="ar" x1="590" y1="82" x2="628" y2="82" marker-end="url(#f2a)"/>
+
+<rect class="bx" x="630" y="50" width="180" height="64" rx="7"/>
+<text class="t" x="720" y="77" text-anchor="middle">解析回答</text>
+<text class="s" x="720" y="99" text-anchor="middle">答案 · 依据 · 口径 → 风险档</text>
+<line class="ar" x1="810" y1="82" x2="1088" y2="82" marker-end="url(#f2a)"/>
+<text class="lab" x="950" y="74" text-anchor="middle">低风险：直接定稿</text>
+
+<rect class="bx" x="1090" y="50" width="220" height="64" rx="7"/>
+<text class="t" x="1200" y="77" text-anchor="middle">export · submit</text>
+<text class="s" x="1200" y="99" text-anchor="middle">低、中风险自动交，高风险留给你</text>
+
+<!-- verify -->
+<line class="ar" x1="700" y1="114" x2="700" y2="166" marker-end="url(#f2a)"/>
+<text class="lab" x="708" y="146">中 · 高风险</text>
+<rect class="grp" x="626" y="168" width="628" height="96" rx="10"/>
+<text class="t" x="642" y="190">verify<tspan class="s" dx="10">只验中、高风险</tspan></text>
+<rect class="bx" x="642" y="202" width="135" height="52" rx="6"/>
+<text class="l b" x="709" y="224" text-anchor="middle">格式修正</text>
+<text class="s" x="709" y="243" text-anchor="middle">照题干示例改写法</text>
+<line class="ar" x1="777" y1="228" x2="797" y2="228" marker-end="url(#f2a)"/>
+<rect class="bx" x="799" y="202" width="135" height="52" rx="6"/>
+<text class="l b" x="866" y="224" text-anchor="middle">复读</text>
+<text class="s" x="866" y="243" text-anchor="middle">不带工具重读一遍</text>
+<line class="ar" x1="934" y1="228" x2="954" y2="228" marker-end="url(#f2a)"/>
+<rect class="bx" x="956" y="202" width="135" height="52" rx="6"/>
+<text class="l b" x="1023" y="224" text-anchor="middle">盲做</text>
+<text class="s" x="1023" y="243" text-anchor="middle">新会话，屏蔽旧答案</text>
+<line class="ar" x1="1091" y1="228" x2="1111" y2="228" marker-end="url(#f2a)"/>
+<rect class="bx" x="1113" y="202" width="135" height="52" rx="6"/>
+<text class="l b" x="1180" y="224" text-anchor="middle">裁定</text>
+<text class="s" x="1180" y="243" text-anchor="middle">两遍不同才裁定</text>
+<line class="ar" x1="1180" y1="202" x2="1180" y2="116" marker-end="url(#f2a)"/>
+<text class="lab" x="1188" y="150">定稿</text>
+
+<!-- 等人工回路 -->
+<line class="ar" x1="560" y1="114" x2="560" y2="298" marker-end="url(#f2a)"/>
+<text class="lab" x="552" y="214" text-anchor="end">卡在加密上</text>
+<rect class="bx" x="440" y="300" width="180" height="72" rx="7"/>
+<text class="l b" x="530" y="323" text-anchor="middle">登记等人工</text>
+<text class="s" x="530" y="343" text-anchor="middle">pi 自己登；没登 fx 代登</text>
+<text class="s" x="530" y="361" text-anchor="middle">wp/hold.jsonl</text>
+<line class="ar" x1="440" y1="336" x2="402" y2="336" marker-end="url(#f2a)"/>
+<rect class="bx" x="210" y="300" width="190" height="72" rx="7"/>
+<text class="l b" x="305" y="323" text-anchor="middle">你来解开</text>
+<text class="s" x="305" y="343" text-anchor="middle">软件解密，或给口令</text>
+<text class="s" x="305" y="361" text-anchor="middle">hold --done · volkey add</text>
+<line class="ar" x1="210" y1="336" x2="172" y2="336" marker-end="url(#f2a)"/>
+<rect class="bx" x="20" y="300" width="150" height="72" rx="7"/>
+<text class="l b" x="95" y="323" text-anchor="middle">线索板 clue</text>
+<text class="s" x="95" y="343" text-anchor="middle">钥匙表 · 线索行</text>
+<text class="s" x="95" y="361" text-anchor="middle">凭据类题的答案</text>
+<path class="ar" d="M95,300 V150 H450 V116" marker-end="url(#f2a)"/>
+<text class="lab" x="104" y="142">wake：带着新线索重发</text>
+</svg>
+</div>
+<figcaption>答完先按"口径"的措辞定风险档。低风险直接定稿；中、高风险进 verify：两遍一致就定稿，不一致才让第三个会话在甲乙顺序打乱后按出处核对裁定，三次都不同的留给你。卡在加密上的题登记成等人工，你解开后，线索板把钥匙带回原题重发。</figcaption>
+</figure>
+
+<h2>图 3　开赛预处理：检材怎么变成 case/</h2>
+<figure>
+<div class="fig">
+<svg viewBox="0 0 1330 425" role="img" aria-label="prep 按类型把检材分给九条提取路线，火眼的结果由你导入后收割，全部汇进 case 目录，再由 casemap 写成案件地图">
+<defs><marker id="f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="currentColor"/></marker></defs>
+
+<rect class="bx" x="20" y="170" width="150" height="80" rx="8"/>
+<text class="t" x="95" y="203" text-anchor="middle">检材目录</text>
+<text class="s" x="95" y="226" text-anchor="middle">prep.cmd &lt;目录&gt;</text>
+<line class="ar" x1="170" y1="210" x2="208" y2="210" marker-end="url(#f3a)"/>
+<rect class="bx" x="210" y="150" width="170" height="120" rx="8"/>
+<text class="t" x="295" y="178" text-anchor="middle">prep.py</text>
+<text class="s" x="295" y="202" text-anchor="middle">按文件头认类型</text>
+<text class="s" x="295" y="222" text-anchor="middle">按文件名认编号</text>
+<text class="s" x="295" y="242" text-anchor="middle">3 路并行 · 算哈希</text>
+<line class="bus" x1="380" y1="210" x2="410" y2="210"/>
+<line class="bus" x1="410" y1="36" x2="410" y2="340"/>
+
+<line class="ar" x1="410" y1="36" x2="428" y2="36" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="21" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="41">手机提取包 · iTunes 备份</text>
+<line class="ar" x1="650" y1="36" x2="678" y2="36" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="21" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="41">leapp.py · wa · iosphotos</text>
+<line class="bus" x1="930" y1="36" x2="960" y2="36"/>
+
+<line class="ar" x1="410" y1="74" x2="428" y2="74" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="59" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="79">Windows 镜像</text>
+<line class="ar" x1="650" y1="74" x2="678" y2="74" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="59" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="79">fslist · win_facts</text>
+<line class="bus" x1="930" y1="74" x2="960" y2="74"/>
+
+<line class="ar" x1="410" y1="112" x2="428" y2="112" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="97" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="117">Linux / 树莓派镜像</text>
+<line class="ar" x1="650" y1="112" x2="678" y2="112" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="97" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="117">fslist · linux_facts</text>
+<line class="bus" x1="930" y1="112" x2="960" y2="112"/>
+
+<line class="ar" x1="410" y1="150" x2="428" y2="150" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="135" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="155">U 盘 · SD 卡（没有系统）</text>
+<line class="ar" x1="650" y1="150" x2="678" y2="150" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="135" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="155">TSK · mft_carve（格式化残留）</text>
+<line class="bus" x1="930" y1="150" x2="960" y2="150"/>
+
+<line class="ar" x1="410" y1="188" x2="428" y2="188" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="173" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="193">内存镜像（.vmem · .raw）</text>
+<line class="ar" x1="650" y1="188" x2="678" y2="188" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="173" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="193">mem.py：vol3 跑 30 个插件</text>
+<line class="bus" x1="930" y1="188" x2="960" y2="188"/>
+
+<line class="ar" x1="410" y1="226" x2="428" y2="226" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="211" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="231">数据表 .sql · .xlsx · .csv</text>
+<line class="ar" x1="650" y1="226" x2="678" y2="226" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="211" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="231">tab2db.py → SQLite</text>
+<line class="bus" x1="930" y1="226" x2="960" y2="226"/>
+
+<line class="ar" x1="410" y1="264" x2="428" y2="264" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="249" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="269">镜像里的压缩包 · WIM</text>
+<line class="ar" x1="650" y1="264" x2="678" y2="264" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="249" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="269">arclist · wim（不解压列清单）</text>
+<line class="bus" x1="930" y1="264" x2="960" y2="264"/>
+
+<line class="ar" x1="410" y1="302" x2="428" y2="302" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="287" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="307">BitLocker / LUKS 卷</text>
+<line class="ar" x1="650" y1="302" x2="678" y2="302" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="287" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="307">volkey：登记上锁，等钥匙</text>
+<line class="bus" x1="930" y1="302" x2="960" y2="302"/>
+
+<line class="ar" x1="410" y1="340" x2="428" y2="340" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="325" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="345">电脑镜像 → 超级取证大师</text>
+<line class="ar" x1="650" y1="340" x2="678" y2="340" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="325" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="345">myos.py 建案取证 → map.cmd 收割</text>
+<line class="bus" x1="930" y1="340" x2="960" y2="340"/>
+
+<rect class="bx" x="210" y="377" width="170" height="30" rx="5"/>
+<text class="l" x="295" y="397" text-anchor="middle">你在火眼里导入检材</text>
+<line class="ar" x1="380" y1="392" x2="428" y2="392" marker-end="url(#f3a)"/>
+<rect class="bx" x="430" y="377" width="220" height="30" rx="5"/>
+<text class="l" x="444" y="397">火眼证据分析解析完</text>
+<line class="ar" x1="650" y1="392" x2="678" y2="392" marker-end="url(#f3a)"/>
+<rect class="chip" x="680" y="377" width="250" height="30" rx="5"/>
+<text class="l" x="694" y="397">map.cmd 收割 → 火眼/ · 挂载</text>
+<line class="bus" x1="930" y1="392" x2="960" y2="392"/>
+
+<line class="bus" x1="960" y1="36" x2="960" y2="392"/>
+<line class="ar" x1="960" y1="210" x2="988" y2="210" marker-end="url(#f3a)"/>
+<rect class="bx" x="990" y="160" width="150" height="100" rx="8"/>
+<text class="t" x="1065" y="186" text-anchor="middle">case/&lt;编号&gt;/</text>
+<text class="s" x="1065" y="210" text-anchor="middle">files.tsv 全盘清单</text>
+<text class="s" x="1065" y="230" text-anchor="middle">smalltext 小文本全文</text>
+<text class="s" x="1065" y="250" text-anchor="middle">facts · 各类 .tsv</text>
+<line class="ar" x1="1140" y1="210" x2="1168" y2="210" marker-end="url(#f3a)"/>
+<rect class="bx" x="1170" y="150" width="140" height="120" rx="8"/>
+<text class="t" x="1240" y="176" text-anchor="middle">casemap.py</text>
+<text class="s" x="1240" y="200" text-anchor="middle">MAP.md 案件地图</text>
+<text class="s" x="1240" y="220" text-anchor="middle">INDEX.md 总览</text>
+<text class="s" x="1240" y="240" text-anchor="middle">套娃 · 加密卷清单</text>
+<text class="s" x="1240" y="258" text-anchor="middle">虚拟币地址 addrs</text>
+</svg>
+</div>
+<figcaption>prep 按文件头和文件名分流，3 路并行；每块镜像另外列全盘文件清单 files.tsv 和小文本全文 smalltext.txt，所以 pi 的第一步永远是 <code>cs</code> 搜 case/。超级取证大师由 prep 自动建案取证，火眼要你手动导入，两边的结果都由 map.cmd 收割进 case/。</figcaption>
+</figure>
+
+<h2>守卫在哪一步做什么</h2>
+<p class="lede">forensics-guard.ts 挂在 pi 的事件上，规矩靠它落地，不靠模型自觉。</p>
+<div class="tw"><table>
+<thead><tr><th>时机</th><th>做什么</th></tr></thead>
+<tbody>
+<tr><td class="k">开题</td><td>每题计时：8 分钟提醒收尾，15 分钟禁用取证工具；认 <code>[快答]</code> <code>[限时N]</code> <code>[不限时]</code>；会话第一条消息附上案件地图</td></tr>
+<tr><td class="k">调工具之前</td><td>拦：后台或并行的 <code>pi -p</code>、和原题对不上的分题、<code>ges search/index</code>（抢显存）、火眼挂载里 <code>grep -r</code>、没批准的仿真和建虚拟机、读题解和网上答案、考试锁时联网、装包（apt/pip/gem）和扫端口（nmap）、拿口令挨个试或调破解工具（hashcat、john、hydra、stegseek 等，crackBlock）</td></tr>
+<tr><td class="k">工具返回之后</td><td>输出超过 6000 字符（云端 16000）只留头尾，全文存 <code>tmp/out/</code>；末尾附"已用 X/15 分钟 · 上下文约 NK"</td></tr>
+<tr><td class="k">一批答完</td><td>最终回答记进 <code>wp/answers.md</code> 和 <code>.jsonl</code>；按题干示例核对答案格式，不对就让 pi 只重写答案行一次</td></tr>
+<tr><td class="k">上下文约 80K</td><td>接管压缩：原题原文和交接文件原样保留；快答批次直接摘录，不再调模型写摘要</td></tr>
+</tbody>
+</table></div>
+
+<h2>截图里的工具库，对照本机现状</h2>
+<div class="legend">
+  <span><span class="st ok">已配</span> pi 能直接用</span>
+  <span><span class="st na">不配</span> 用不上、只给人用，或这次没选</span>
+</div>
+<div class="tw"><table>
+<thead><tr><th>截图里的</th><th>本机现状</th><th>状态</th></tr></thead>
+<tbody>
+<tr class="grp-row"><td colspan="3">磁盘、文件系统、数据恢复</td></tr>
+<tr><td>sleuthkit</td><td>WSL Ubuntu 里的 TSK（mmls、fls、icat，直接读 E01），已写进路线</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>foremost-alternative</td><td>Kali 的 foremost、scalpel、photorec、bulk_extractor，命令前加 <code>kali</code>；前三个不认 E01，先 <code>kali --ewf x.E01</code> 只读挂成 raw（bulk_extractor 直接读）</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>binwalk</td><td><code>kali binwalk</code>（2.4.3，<code>-e</code> 时包装器自动补 root 运行）；弘连桌面另带 Windows 版 3.1.1</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>Autopsy</td><td>没装。图形界面，pi 用不了；本机有火眼和超级取证大师</td><td><span class="st na">不配</span></td></tr>
+<tr class="grp-row"><td colspan="3">内存</td></tr>
+<tr><td>volatility3-win-exes-2.28.2</td><td>dissect-env 里的 Volatility 3 2.28.2，加 mem.py 一次跑 30 个插件</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>MemProcFS</td><td>MemProcFS 5.19.4，<code>memproc</code> 取证模式导出三十多张 CSV（进程、网络、服务、计划任务、findevil、时间线）；走 Python 接口，不装驱动、不挂盘符，默认不连微软符号服务器</td><td><span class="st ok">已配</span></td></tr>
+<tr class="grp-row"><td colspan="3">Windows 事件日志</td></tr>
+<tr><td>hayabusa</td><td>hayabusa 4.4.0：登录汇总、Sigma 规则时间线；单个 E01 用 <code>-f x.E01 --e01</code> 直接扫，不用先拷 evtx</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>chainsaw</td><td>chainsaw 2.18.0：<code>hunt</code> 自动带 Sigma 规则和映射，坏块的 evtx 跳过不中止，北京时间</td><td><span class="st ok">已配</span></td></tr>
+<tr class="grp-row"><td colspan="3">手机</td></tr>
+<tr><td>aleapp · ileapp</td><td>tools/aleapp、tools/ileapp，leapp.py 一键跑</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>mvt</td><td>mvt 2026.11.2（<code>mvt-ios</code>、<code>mvt-android</code>）：解密 iTunes 加密备份（口令只用材料里的），查间谍软件痕迹；不联网</td><td><span class="st ok">已配</span></td></tr>
+<tr class="grp-row"><td colspan="3">逆向、APP</td></tr>
+<tr><td>IDA Professional 9.3 · IDA pro</td><td>IDA Pro 9.5 + ida MCP（idalib 无界面反编译）</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>jadx-ai-mcp · jadx-mcp-server · jadx-headless-mcp 等 5 个</td><td>jadx MCP（jadx-headless-mcp v2，本地 8652 / 云端 8653）</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>dnSpy-net-win64</td><td>dnSpyEx 6.6.0 命令行版：<code>dnspy x.exe -o tmp/dn_x</code> 把 .NET 程序反编译成 C#</td><td><span class="st ok">已配</span></td></tr>
+<tr class="grp-row"><td colspan="3">流量、网络</td></tr>
+<tr><td>Wireshark</td><td>tshark 4.4.9 已接入；图形界面没装</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>Nmap</td><td>Kali 里有，离线检材用不上；考试锁下守卫拦，没写进文档</td><td><span class="st na">不配</span></td></tr>
+<tr><td>USBPcap</td><td>现场抓 USB 包的驱动，离线检材用不上</td><td><span class="st na">不配</span></td></tr>
+<tr class="grp-row"><td colspan="3">隐写</td></tr>
+<tr><td>steghide</td><td><code>kali steghide</code>：JPEG/BMP/WAV 的口令隐写，口令只用材料里的，一次一个</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>zsteg</td><td><code>kali zsteg</code>（gem 0.2.14）：PNG/BMP 各通道、各位的 LSB 一次扫完</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>MP3Stego</td><td>MP3Stego 1.1.19：<code>mp3stego decode -P 口令 x.mp3</code>；没给口令直接拒绝，不卡在等输入</td><td><span class="st ok">已配</span></td></tr>
+<tr class="grp-row"><td colspan="3">截图里没有、这次一起接上的</td></tr>
+<tr><td>Kali 里的其他工具</td><td>sqlcipher、oletools（olevba、oleid、rtfobj、msodde）、pdfid、pdf-parser、esedbexport（SRUM、WebCache）、vshadowinfo（卷影副本）、extundelete（实测只认 ext3）、tcpflow、pypykatz（离线 SAM 出 NT 哈希）、upx、regripper、radare2；<code>kali --help</code> 有每个的写法</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>exiv2、pngcheck</td><td>这次没勾，没装</td><td><span class="st na">不配</span></td></tr>
+<tr class="grp-row"><td colspan="3">口令</td></tr>
+<tr><td>hashcat</td><td>tools/Hashcat 8.0，Kali 也有。守卫禁止 pi 爆破，只给人用</td><td><span class="st na">不配</span></td></tr>
+<tr><td>john</td><td>Kali、弘连桌面都有；同上，只给人用</td><td><span class="st na">不配</span></td></tr>
+<tr class="grp-row"><td colspan="3">MCP 和自己的目录</td></tr>
+<tr><td>myos-forensics-mcp</td><td>myos-forensics MCP（49 个工具，10 个直接可用）</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>paddleocr-mcp</td><td>ocr MCP（PP-OCRv5，离线）</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>bootmagix-mcp</td><td>没用 MCP，走 emu.py + 火眼仿真技能，效果一样</td><td><span class="st ok">已配</span></td></tr>
+<tr><td>mcp · scripts · _work</td><td>冠军自己的目录，对应这里的 .pi/mcp.json、tools/、tmp/</td><td><span class="st na">不配</span></td></tr>
+</tbody>
+</table></div>
+
+<h2>已知缺口</h2>
+<ul class="gaps">
+<li><b>新版 ext4 的删除文件恢复不出来。</b>extundelete 只在 ext3 上实测能恢复；ext4（features 带 64bit、metadata_csum）只能 photorec 雕刻，没有原文件名和时间。</li>
+<li><b>MemProcFS 的 yara 扫描没开。</b>要接受 Elastic License 2.0，等你决定。它也故意不给 lsass 生成 minidump，取哈希走 vol3 的 registry 插件或 pypykatz。</li>
+<li><b>人工审批通道没做。</b>脱壳、跑样本、仿真只在 <code>fx board</code> 上列出来，没有"你点头 → 自动执行 → 结果回到题目"的一条路。数证杯回放丢的 38 分里有 8 分在这。</li>
+<li><b>低风险的自信错题没人抽查。</b>回放里 13 道低风险题答错，verify 不看低风险。</li>
+<li><b>开赛预检只查模型。</b>fx 不检查火眼、超级取证大师开没开，也不检查有没有加密分区。</li>
+<li><b>没实测过的组合：</b>云端解题 + 本地验证；submit 对接真实比赛平台。</li>
+</ul>
+
+<p class="foot">本页由 Claude Code 生成，源文件 D:\Forensics\docs\architecture.html。</p>
+</main>
+</body>
+</html>
